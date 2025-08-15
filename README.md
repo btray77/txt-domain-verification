@@ -1,154 +1,234 @@
-# Domain Verification
+# txt-domain-verification
 
-This package provides tools for verifying domain ownership through DNS TXT records. It supports customizable verification string formats and offers both callback and promise-based asynchronous interfaces.
+A production-ready Node.js package for verifying domain ownership through DNS TXT records with authoritative nameserver queries, security features, and comprehensive error handling.
 
-## Key Features
+## 🚀 New in v2.0.0
 
-- Generate DNS TXT record verification strings with customizable formats.
-- Verify domain ownership by checking for specific DNS TXT records.
-- Supports both callback and promise-based asynchronous patterns.
+- **Authoritative Nameserver Queries**: Queries domain nameservers directly instead of relying on OS/ISP resolvers
+- **Secure Token Generation**: HMAC-based tokens with user binding and expiration
+- **Domain Normalization**: Handles punycode, casing, and trailing dots consistently
+- **Retry Logic**: Exponential backoff with configurable retry attempts
+- **Partial Propagation Detection**: Reports when verification records are still propagating
+- **TypeScript Support**: Full type definitions included
+- **Dual Build**: Both CommonJS and ESM modules supported
 
-## Installation
+## 🔒 Security Features
 
-# Using npm
-```
+- **Fixed TXT Record Name**: Uses `_verify.example.com` for actual verification
+- **HMAC Tokens**: Cryptographically secure tokens bound to user, domain, and timestamp
+- **Token Expiration**: Configurable expiry (default: 72 hours)
+- **Single-Use Tokens**: Designed for one-time verification
+- **DNS-Only Verification**: No HTTP/HTTPS requests to prevent SSRF attacks
+
+## 📦 Installation
+
+```bash
 npm install txt-domain-verification
 ```
-# Using yarn
-```
+
+```bash
 yarn add txt-domain-verification
 ```
 
-# Using pnpm
-```
+```bash
 pnpm add txt-domain-verification
 ```
 
-# Using bun
-```
+```bash
 bun add txt-domain-verification
 ```
 
-## Usage
+## 🛠️ Usage
 
-### Generating a Verification Code
+### Basic Verification Flow
 
-Generate a verification code with an optional custom format.
-By default, the format is `{{businessName}}-domain-verification={{code}}`.
+```javascript
+const {
+  generateVerificationCode,
+  verifyDomain,
+  CONFIG,
+} = require('txt-domain-verification');
 
+// 1. Generate verification code
+const verificationCode = generateVerificationCode(
+  'example.com', // Domain to verify
+  'your-secret-key', // Secret for HMAC
+  'user123', // User identifier
+  'AcmeCorp', // Business name (optional)
+  '{{businessName}} Verification: {{token}}' // Custom format
+);
+
+console.log(verificationCode.instructions);
+// Output: Please add the following TXT record to your DNS settings for example.com:
+// Name: _verify
+// Value: AcmeCorp Verification: eyJ0b2tlbiI6ImFiY2RlZiJ9...
+
+// 2. User adds TXT record to DNS
+// 3. Verify domain ownership
+const result = await verifyDomain('example.com', verificationCode.token);
+
+if (result.verified) {
+  console.log('Domain verified successfully!');
+} else if (result.partialPropagation) {
+  console.log(
+    `Partial propagation: ${result.successfulQueries}/${result.totalNameservers} nameservers responding`
+  );
+}
 ```
-const { generateVerificationCode } = require('txt-domain-verification');
 
-generateVerificationCode('example.com', 'mybusiness', '{{businessName}}-verification={{code}}', (err, result) => {
-  if (err) {
-    console.error(err);
-    return;
+### Advanced Verification with Options
+
+```javascript
+const result = await verifyDomain(
+  'example.com',
+  verificationCode.token,
+  '_verify', // Custom verification prefix
+  {
+    maxRetries: 5, // Maximum retry attempts
+    retryDelay: 2000, // Base delay between retries (ms)
   }
-  console.log(result.instructions);
+);
+
+console.log('Verification result:', {
+  verified: result.verified,
+  domain: result.domain,
+  totalNameservers: result.totalNameservers,
+  successfulQueries: result.successfulQueries,
+  partialPropagation: result.partialPropagation,
+  timestamp: result.timestamp,
 });
 ```
 
-### Verifying Domain Ownership
+### Domain Normalization
 
-Verify if a domain has the expected DNS TXT record.
+```javascript
+const { normalizeDomain } = require('txt-domain-verification');
 
-```
-const { verifyDomain } = require('txt-domain-verification');
-
-verifyDomain('example.com', 'mybusiness-verification=123abc', (err, isVerified) => {
-  if (err) {
-    console.error(err);
-    return;
-  }
-  console.log(isVerified ? 'Verification successful.' : 'Verification failed.');
-});
+const normalized = normalizeDomain('  EXAMPLE.COM.  ');
+console.log(normalized); // 'example.com'
 ```
 
-## API Reference
+### Secure Token Generation
 
-### `generateVerificationCode(domain, [businessName], [format], [callback])`
+```javascript
+const { generateSecureToken } = require('txt-domain-verification');
 
-Generates a verification code and instruction for a DNS TXT record.
-
-- `domain`: The domain to be verified.
-- `businessName`: (Optional) Your business name, can be omitted.
-- `format`: (Optional) Custom format string with placeholders `{{businessName}}` and `{{code}}`. If not provided, a default format will be used.
-- `callback`: (Optional) Use for a callback pattern. If not provided, a promise will be returned.
-
-### `verifyDomain(domain, verificationString, [callback])`
-
-Verifies the domain ownership by checking DNS TXT records.
-
-- `domain`: The domain to verify.
-- `verificationString`: The exact verification string expected to be found in DNS TXT records.
-- `callback`: (Optional) Use for a callback pattern.
-
-## Examples
-
-### Using `require` in Node.js
-
-```
-const { generateVerificationCode, verifyDomain } = require('txt-domain-verification');
-
-// Generate a verification code
-generateVerificationCode('example.com', 'mybusiness', '{{businessName}}-verification={{code}}', (err, result) => {
-  if (err) {
-    console.error('Error generating verification code:', err);
-    return;
-  }
-  console.log('Verification code generated:', result.instructions);
-});
-
-// Later, to verify the domain
-verifyDomain('example.com', 'mybusiness-verification=123abc', (err, isVerified) => {
-  if (err) {
-    console.error('Error verifying domain:', err);
-    return;
-  }
-  console.log(isVerified ? 'Verification successful.' : 'Verification failed.');
-});
+const token = generateSecureToken(
+  'secret-key',
+  'user123',
+  'example.com',
+  new Date()
+);
 ```
 
-### Using `import` in ES Modules
+## 🔧 Configuration
 
-For environments that support ES Modules, you can import the package as follows:
+```javascript
+const { CONFIG } = require('txt-domain-verification');
 
-```
-import { generateVerificationCode, verifyDomain } from 'txt-domain-verification';
-
-// Generate a verification code
-generateVerificationCode('example.com', 'mybusiness', '{{businessName}}-verification={{code}}')
-  .then(result => {
-    console.log('Verification code generated:', result.instructions);
-  })
-  .catch(err => {
-    console.error('Error generating verification code:', err);
-  });
-
-// Later, to verify the domain
-verifyDomain('example.com', 'mybusiness-verification=123abc')
-  .then(isVerified => {
-    console.log(isVerified ? 'Verification successful.' : 'Verification failed.');
-  })
-  .catch(err => {
-    console.error('Error verifying domain:', err);
-  });
+console.log(CONFIG);
+// {
+//   VERIFICATION_PREFIX: '_verify',
+//   TOKEN_EXPIRY_HOURS: 72,
+//   MAX_RETRIES: 3,
+//   RETRY_DELAY_MS: 1000,
+//   DNS_TIMEOUT_MS: 10000,
+//   MIN_NAMESERVERS_VERIFIED: 1
+// }
 ```
 
-## Testing
+## 📊 Verification Results
 
-This package includes a Jest test suite to ensure functionality works as expected. To run the tests, first install the package's development dependencies:
+The `verifyDomain` function returns detailed information about the verification process:
 
-`npm install`
+```javascript
+{
+  verified: boolean,           // Whether verification succeeded
+  domain: string,              // Normalized domain name
+  attempt: number,             // Current attempt number
+  totalNameservers: number,    // Total nameservers found
+  successfulQueries: number,   // Successfully queried nameservers
+  failedQueries: number,       // Failed nameserver queries
+  matchingRecords: Array,      // Records containing the token
+  partialPropagation: boolean, // Whether some nameservers are still propagating
+  nameserverResults: Array,    // Detailed results from each nameserver
+  timestamp: Date              // When verification was performed
+}
+```
 
-Then run the test suite with:
+## 🌐 How It Works
 
-`npm test`
+1. **Nameserver Resolution**: Queries the domain's authoritative nameservers
+2. **Direct DNS Queries**: Sends DNS queries directly to each nameserver
+3. **Token Verification**: Checks TXT records for the secure verification token
+4. **Propagation Detection**: Reports partial propagation status
+5. **Retry Logic**: Implements exponential backoff for failed queries
 
-## Contributing
+## 🧪 Testing
 
-Contributions are welcome! Please open an issue or submit a pull request with any improvements.
+```bash
+npm test
+npm run test:coverage
+```
 
-## License
+## 📦 Building
 
-This project is licensed under the CC BY-SA License.
+```bash
+npm run build
+```
+
+This creates both CommonJS (`dist/index.js`) and ESM (`dist/index.mjs`) builds.
+
+## 🔄 Migration from v1.x
+
+### Old API (Deprecated)
+
+```javascript
+const {
+  generateVerificationCode,
+  verifyDomain,
+} = require('txt-domain-verification');
+
+// Old: Random hex codes
+const result = generateVerificationCode('example.com', 'business');
+const isVerified = await verifyDomain('example.com', result.formattedString);
+```
+
+### New API (Recommended)
+
+```javascript
+const {
+  generateVerificationCode,
+  verifyDomain,
+} = require('txt-domain-verification');
+
+// New: Secure HMAC tokens
+const verificationCode = generateVerificationCode(
+  'example.com',
+  'your-secret-key',
+  'user123',
+  'business'
+);
+
+const result = await verifyDomain('example.com', verificationCode.token);
+```
+
+## 🚨 Important Notes
+
+- **Secret Management**: Store your secret key securely (environment variables, secret management service)
+- **Token Expiry**: Tokens expire after 72 hours by default
+- **DNS Propagation**: Allow 5-60 minutes for DNS changes to propagate
+- **Nameserver Queries**: The library queries authoritative nameservers directly for accuracy
+- **Rate Limiting**: Implement rate limiting in your application for production use
+
+## 📄 License
+
+CC BY-SA
+
+## 🤝 Contributing
+
+Contributions are welcome! Please ensure all tests pass and add tests for new features.
+
+## 📚 Examples
+
+See `example-new.js` for comprehensive usage examples.
