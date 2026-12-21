@@ -1,0 +1,9 @@
+{
+  "root": true,
+  "extends": "eslint:recommended",
+  "env": { "node": true, "es2021": true },
+  "overrides": [
+    { "files": ["*.mjs"], "parserOptions": { "sourceType": "module" } },
+    { "files": ["*.test.js"], "env": { "jest": true } }
+  ]
+}

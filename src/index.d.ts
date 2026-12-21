@@ -1,5 +1,7 @@
 export interface VerificationResult {
   verified: boolean;
+  /** True when the code had expired. No DNS lookup is made in that case. */
+  expired: boolean;
   domain: string;
   attempt: number;
   totalNameservers: number;
@@ -9,6 +11,7 @@ export interface VerificationResult {
     nameserver: string;
     record: string;
   }>;
+  /** Some nameservers have the record and others answered without it. */
   partialPropagation: boolean;
   nameserverResults: Array<{
     nameserver: string;
@@ -37,6 +40,18 @@ export interface VerificationCodeResult {
 export interface VerificationOptions {
   maxRetries?: number;
   retryDelay?: number;
+  /** Expiry for a record passed as a string. Ignored when a code object is passed. */
+  expiresAt?: Date | string | number;
+}
+
+/**
+ * The parts of a VerificationCodeResult that verifyDomain needs. Dates may be
+ * strings, so a code that was stored as JSON can be passed straight back in.
+ */
+export interface ExpectedCode {
+  formattedString: string;
+  domain: string;
+  expiresAt: Date | string | number;
 }
 
 export interface Config {
@@ -83,20 +98,13 @@ export function resolveAuthoritativeNameservers(
 ): Promise<string[]>;
 
 /**
- * Queries a specific nameserver for TXT records
- */
-export function queryNameserver(
-  nameserverIP: string,
-  domain: string,
-  verificationPrefix: string
-): Promise<string[]>;
-
-/**
- * Verifies domain ownership by querying authoritative nameservers
+ * Verifies domain ownership by querying authoritative nameservers. The TXT
+ * record must match exactly. Pass the result of generateVerificationCode() to
+ * have its domain and expiry checked, or the full record value as a string.
  */
 export function verifyDomain(
   domain: string,
-  expectedToken: string,
+  expected: ExpectedCode | string,
   verificationPrefix?: string,
   options?: VerificationOptions
 ): Promise<VerificationResult>;

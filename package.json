@@ -1,6 +1,6 @@
 {
   "name": "txt-domain-verification",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "A production-ready Node.js package for verifying domain ownership through DNS TXT records with authoritative nameserver queries, security features, and comprehensive error handling.",
   "keywords": [
     "domain",
@@ -16,38 +16,35 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/index.mjs",
-      "require": "./dist/index.js",
-      "types": "./dist/index.d.ts"
+      "require": "./dist/index.js"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "rollup -c",
+    "build": "rollup -c && cp src/index.mjs src/index.d.ts dist/",
     "test": "jest",
+    "test:live": "LIVE_DNS=1 jest live",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "lint": "eslint src/**/*.js",
+    "lint": "eslint src --ext .js,.mjs",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run clean && npm run build"
   },
-  "dependencies": {
-    "dns2": "^2.0.0"
-  },
   "devDependencies": {
     "@rollup/plugin-commonjs": "^25.0.0",
-    "@rollup/plugin-node-resolve": "^15.0.0",
+    "@rollup/plugin-terser": "^0.4.4",
     "eslint": "^8.0.0",
     "jest": "^29.0.0",
-    "rollup": "^2.79.1",
-    "@rollup/plugin-terser": "^0.4.4"
+    "rollup": "^2.79.1"
   },
   "engines": {
     "node": ">=16.0.0"
   },
   "author": "Brad Traynham",
   "repository": "btray77/txt-domain-verification",
-  "license": "CC BY-SA"
+  "license": "CC-BY-SA-4.0"
 }
