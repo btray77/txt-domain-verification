@@ -5,27 +5,7 @@ const {
   CONFIG,
 } = require('./index');
 
-// Mock dns2 module
-jest.mock('dns2', () => ({
-  Client: jest.fn().mockImplementation(() => ({
-    on: jest.fn(),
-    query: jest.fn(),
-  })),
-}));
-
-// Mock dns module
-jest.mock('dns', () => ({
-  promises: {
-    resolveNs: jest.fn(),
-    resolve4: jest.fn(),
-  },
-}));
-
 describe('Domain Verification Library', () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-  });
-
   describe('normalizeDomain', () => {
     test('should normalize domain correctly', () => {
       expect(normalizeDomain('EXAMPLE.COM')).toBe('example.com');
@@ -40,6 +20,24 @@ describe('Domain Verification Library', () => {
         'Domain must be a string'
       );
       expect(() => normalizeDomain(123)).toThrow('Domain must be a string');
+    });
+
+    test('should convert international domains to punycode', () => {
+      expect(normalizeDomain('MÜNCHEN.de')).toBe('xn--mnchen-3ya.de');
+    });
+
+    test.each([
+      '',
+      '   ',
+      'https://example.com',
+      'example.com/path',
+      'example.com:80',
+      'user@example.com',
+      'ex%61mple.com',
+      'a b.com',
+      'a..com',
+    ])('should reject %j, which is not a domain name', (input) => {
+      expect(() => normalizeDomain(input)).toThrow('Invalid domain');
     });
   });
 
@@ -123,6 +121,15 @@ describe('Domain Verification Library', () => {
       );
       expect(result.domain).toBe('example.com');
       expect(result.verificationRecord.name).toBe('_verify.example.com');
+    });
+  });
+
+  describe('generateVerificationCode with special characters', () => {
+    test('should insert the business name literally', () => {
+      const result = generateVerificationCode('example.com', 's', 'u', 'A$&B');
+      expect(result.formattedString).toBe(
+        `A$&B Domain Verification: ${result.token}`
+      );
     });
   });
 
